@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { KeyboardControls } from "@react-three/drei";
 import { useAudio } from "./lib/stores/useAudio";
 import { useRacing } from "./lib/stores/useRacing";
+import { useMultiplayer } from "./lib/stores/useMultiplayer";
 import "@fontsource/inter";
 import Game from "./components/Game";
 import CarSelectionMenu from "./components/CarSelectionMenu";
@@ -22,7 +23,14 @@ const controls = [
 
 function App() {
   const { gamePhase } = useRacing();
+  const { connectionStatus, remoteCarStates } = useMultiplayer();
   const [showCanvas, setShowCanvas] = useState(false);
+  
+  // Verify remote car data structures are accessible
+  useEffect(() => {
+    console.log("Multiplayer connection status:", connectionStatus);
+    console.log("Remote car states available:", Object.keys(remoteCarStates).length, "cars");
+  }, [connectionStatus, remoteCarStates]);
 
   // Show the canvas once everything is loaded
   useEffect(() => {

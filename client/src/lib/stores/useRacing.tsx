@@ -1,6 +1,25 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 
+// Cache reference to avoid dynamic imports in performance-critical paths
+let multiplayerStoreCache: any = null;
+const getMultiplayerStore = () => {
+  if (!multiplayerStoreCache) {
+    // Import once and cache the result
+    multiplayerStoreCache = require('./useMultiplayer').useMultiplayer;
+  }
+  return multiplayerStoreCache;
+};
+
+// Import multiplayer store type (will be dynamically imported to avoid circular dependency)
+type UseMultiplayerStore = {
+  multiplayerMode: "disabled" | "joining" | "hosting";
+  currentLobby: any;
+  sendCarStateUpdate: (position: [number, number, number], rotation: [number, number, number], velocity: [number, number, number], currentLap: number, raceTime: number, hasPassedCheckpoint: boolean) => void;
+  sendLapCompleted: (lapTime: number, currentLap: number, totalTime: number) => void;
+  sendRaceFinished: (finalTime: number, bestLapTime: number) => void;
+};
+
 export type GamePhase = "menu" | "racing" | "paused" | "finished";
 
 interface RacingState {
@@ -13,10 +32,15 @@ interface RacingState {
   lastLapTime: number;
   speed: number;
   carPosition: [number, number, number] | null;
+  carRotation: [number, number, number];
+  carVelocity: [number, number, number];
   
   // Lap tracking
   lapStartTime: number;
   hasPassedCheckpoint: boolean;
+  
+  // Multiplayer integration
+  isMultiplayer: boolean;
   
   // Actions
   selectCar: (carType: string) => void;
@@ -30,7 +54,11 @@ interface RacingState {
   // Car updates
   updateSpeed: (speed: number) => void;
   updatePosition: (position: [number, number, number]) => void;
+  updateCarState: (position: [number, number, number], rotation: [number, number, number], velocity: [number, number, number]) => void;
   resetCarPosition: () => void;
+  
+  // Multiplayer integration
+  setMultiplayerMode: (enabled: boolean) => void;
   
   // Lap management
   checkLapCompletion: (x: number, z: number) => void;
@@ -48,8 +76,11 @@ export const useRacing = create<RacingState>()(
     lastLapTime: 0,
     speed: 0,
     carPosition: null,
+    carRotation: [0, 0, 0],
+    carVelocity: [0, 0, 0],
     lapStartTime: 0,
     hasPassedCheckpoint: false,
+    isMultiplayer: false,
 
     selectCar: (carType) => {
       console.log("Selected car:", carType);
@@ -116,8 +147,42 @@ export const useRacing = create<RacingState>()(
       set({ carPosition: position });
     },
 
+    updateCarState: (position, rotation, velocity) => {
+      const state = get();
+      set({ 
+        carPosition: position,
+        carRotation: rotation,
+        carVelocity: velocity
+      });
+      
+      // Send to multiplayer if in multiplayer mode
+      if (state.isMultiplayer) {
+        try {
+          const useMultiplayer = getMultiplayerStore();
+          const multiplayerState = useMultiplayer.getState();
+          if (multiplayerState.multiplayerMode !== "disabled" && multiplayerState.currentLobby?.gamePhase === "racing") {
+            multiplayerState.sendCarStateUpdate(
+              position,
+              rotation,
+              velocity,
+              state.currentLap,
+              state.currentTime,
+              state.hasPassedCheckpoint
+            );
+          }
+        } catch (error) {
+          console.error('Failed to send car state update:', error);
+        }
+      }
+    },
+
     resetCarPosition: () => {
       console.log("Car position reset requested");
+    },
+
+    setMultiplayerMode: (enabled) => {
+      console.log("Setting racing multiplayer mode:", enabled);
+      set({ isMultiplayer: enabled });
     },
 
     checkLapCompletion: (x, z) => {
@@ -139,6 +204,20 @@ export const useRacing = create<RacingState>()(
         // Update best lap time
         const newBestLap = state.bestLapTime === 0 ? lapTime : Math.min(state.bestLapTime, lapTime);
         
+        // Send lap completion to multiplayer if enabled
+        if (state.isMultiplayer) {
+          try {
+            const useMultiplayer = getMultiplayerStore();
+            const multiplayerState = useMultiplayer.getState();
+            if (multiplayerState.multiplayerMode !== "disabled" && multiplayerState.currentLobby) {
+              const totalTime = currentTime - (multiplayerState.raceStartTime || 0);
+              multiplayerState.sendLapCompleted(lapTime, state.currentLap, totalTime);
+            }
+          } catch (error) {
+            console.error('Failed to send lap completed:', error);
+          }
+        }
+        
         if (state.currentLap >= state.totalLaps) {
           // Race finished
           set({ 
@@ -146,6 +225,20 @@ export const useRacing = create<RacingState>()(
             lastLapTime: lapTime,
             bestLapTime: newBestLap
           });
+          
+          // Send race finished to multiplayer if enabled
+          if (state.isMultiplayer) {
+            try {
+              const useMultiplayer = getMultiplayerStore();
+              const multiplayerState = useMultiplayer.getState();
+              if (multiplayerState.multiplayerMode !== "disabled" && multiplayerState.raceStartTime) {
+                const finalTime = currentTime - multiplayerState.raceStartTime;
+                multiplayerState.sendRaceFinished(finalTime, newBestLap);
+              }
+            } catch (error) {
+              console.error('Failed to send race finished:', error);
+            }
+          }
         } else {
           // Next lap
           set({ 
