@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { setupSocketIO, getSocketIOStats } from "./realtime";
 
 const app = express();
 app.use(express.json());
@@ -45,6 +46,16 @@ app.use((req, res, next) => {
 
     res.status(status).json({ message });
     throw err;
+  });
+
+  // Set up Socket.IO for real-time multiplayer communication
+  const io = setupSocketIO(server);
+  log("Socket.IO server initialized for multiplayer racing");
+
+  // Add Socket.IO stats endpoint for monitoring
+  app.get("/api/socket-stats", (req, res) => {
+    const stats = getSocketIOStats(io);
+    res.json(stats);
   });
 
   // importantly only setup vite in development and after
