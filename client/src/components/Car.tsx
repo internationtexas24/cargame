@@ -175,7 +175,7 @@ export default function Car({ carType }: CarProps) {
   });
 
   return (
-    <mesh ref={ref} castShadow receiveShadow>
+    <mesh ref={ref as any} castShadow receiveShadow>
       {/* Car body */}
       <boxGeometry args={[2, 1, 4]} />
       <meshStandardMaterial color={car.color} />
@@ -188,20 +188,20 @@ export default function Car({ carType }: CarProps) {
       </mesh>
       
       {/* Wheels */}
-      <mesh position={[-0.8, -0.3, 1.2]}>
-        <cylinderGeometry args={[0.3, 0.3, 0.2, 8]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh position={[-0.8, -0.3, 1.2]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.3, 0.3, 0.2, 8]} />
         <meshStandardMaterial color="#333333" />
       </mesh>
-      <mesh position={[0.8, -0.3, 1.2]}>
-        <cylinderGeometry args={[0.3, 0.3, 0.2, 8]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh position={[0.8, -0.3, 1.2]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.3, 0.3, 0.2, 8]} />
         <meshStandardMaterial color="#333333" />
       </mesh>
-      <mesh position={[-0.8, -0.3, -1.2]}>
-        <cylinderGeometry args={[0.3, 0.3, 0.2, 8]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh position={[-0.8, -0.3, -1.2]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.3, 0.3, 0.2, 8]} />
         <meshStandardMaterial color="#333333" />
       </mesh>
-      <mesh position={[0.8, -0.3, -1.2]}>
-        <cylinderGeometry args={[0.3, 0.3, 0.2, 8]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh position={[0.8, -0.3, -1.2]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.3, 0.3, 0.2, 8]} />
         <meshStandardMaterial color="#333333" />
       </mesh>
     </mesh>
