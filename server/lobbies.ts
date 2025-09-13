@@ -1,6 +1,35 @@
 import { Lobby, Player } from "../shared/schema";
 import { nanoid } from "nanoid";
 
+// Helper functions for player management
+function findPlayerBySocketId(lobby: Lobby, socketId: string): Player | undefined {
+  return lobby.players.find(p => p.socketId === socketId);
+}
+
+function findPlayerById(lobby: Lobby, playerId: string): Player | undefined {
+  return lobby.players.find(p => p.id === playerId);
+}
+
+function findLobbyBySocketId(socketId: string): { lobby: Lobby; player: Player } | undefined {
+  for (const lobby of Array.from(lobbies.values())) {
+    const player = findPlayerBySocketId(lobby, socketId);
+    if (player) {
+      return { lobby, player };
+    }
+  }
+  return undefined;
+}
+
+function findLobbyByPlayerId(playerId: string): { lobby: Lobby; player: Player } | undefined {
+  for (const lobby of Array.from(lobbies.values())) {
+    const player = findPlayerById(lobby, playerId);
+    if (player) {
+      return { lobby, player };
+    }
+  }
+  return undefined;
+}
+
 // In-memory store for lobbies
 const lobbies = new Map<string, Lobby>();
 
@@ -38,10 +67,11 @@ export function createLobby(
   }
 
   const lobbyId = nanoid(8);
-  const playerId = hostSocketId;
+  const playerId = nanoid(12); // Generate stable player ID
 
   const hostPlayer: Player = {
     id: playerId,
+    socketId: hostSocketId, // Set socket ID for immediate connection
     name: hostName,
     carType,
     position: [0, 0, 0],
@@ -97,15 +127,16 @@ export function joinLobby(
     return { success: false, error: "Game is already in progress" };
   }
 
-  // Check if player is already in lobby
-  const existingPlayer = lobby.players.find(p => p.id === socketId);
+  // Check if player is already in lobby by socketId
+  const existingPlayer = findPlayerBySocketId(lobby, socketId);
   if (existingPlayer) {
     return { success: false, error: "You are already in this lobby" };
   }
 
-  const playerId = socketId;
+  const playerId = nanoid(12); // Generate stable player ID
   const newPlayer: Player = {
     id: playerId,
+    socketId: socketId, // Set socket ID for immediate connection
     name: playerName,
     carType,
     position: [0, 0, 0],
@@ -126,6 +157,50 @@ export function joinLobby(
   return { success: true, lobby, playerId };
 }
 
+// Claim an existing player (for REST-created players)
+export function claimPlayer(
+  playerId: string,
+  socketId: string
+): { success: true; lobby: Lobby; player: Player } | { success: false; error: string } {
+  const result = findLobbyByPlayerId(playerId);
+  
+  if (!result) {
+    return { success: false, error: "Player not found" };
+  }
+
+  const { lobby, player } = result;
+
+  // Check if player is already claimed by another socket (but allow claiming temp socketIds)
+  if (player.socketId && !player.socketId.startsWith("rest_") && player.socketId !== socketId) {
+    return { success: false, error: "Player is already claimed by another connection" };
+  }
+
+  // Claim the player
+  player.socketId = socketId;
+  console.log(`Player ${player.name} (${playerId}) claimed by socket ${socketId}`);
+
+  return { success: true, lobby, player };
+}
+
+// Disconnect a socket (removes socketId but keeps player in lobby)
+export function disconnectSocket(
+  socketId: string
+): { success: true; lobby?: Lobby; player?: Player } | { success: false; error: string } {
+  const result = findLobbyBySocketId(socketId);
+  
+  if (!result) {
+    return { success: false, error: "Player not found" };
+  }
+
+  const { lobby, player } = result;
+  
+  // Remove socket connection but keep player in lobby
+  player.socketId = undefined;
+  console.log(`Socket ${socketId} disconnected from player ${player.name} (${player.id})`);
+
+  return { success: true, lobby, player };
+}
+
 export function leaveLobby(
   socketId: string
 ): { success: true; lobby?: Lobby; wasHost: boolean; newHost?: Player } | { success: false; error: string } {
@@ -134,7 +209,7 @@ export function leaveLobby(
   let playerIndex = -1;
 
   for (const lobby of Array.from(lobbies.values())) {
-    const index = lobby.players.findIndex((p: Player) => p.id === socketId);
+    const index = lobby.players.findIndex((p: Player) => p.socketId === socketId);
     if (index !== -1) {
       targetLobby = lobby;
       playerIndex = index;
@@ -212,22 +287,14 @@ export function updatePlayerState(
   socketId: string, 
   updates: Partial<Pick<Player, 'position' | 'rotation' | 'velocity' | 'currentLap' | 'raceTime' | 'hasPassedCheckpoint' | 'isReady'>>
 ): { success: true; lobby: Lobby; player: Player } | { success: false; error: string } {
-  // Find which lobby the player is in
-  let targetLobby: Lobby | undefined;
-  let player: Player | undefined;
-
-  for (const lobby of Array.from(lobbies.values())) {
-    const foundPlayer = lobby.players.find((p: Player) => p.id === socketId);
-    if (foundPlayer) {
-      targetLobby = lobby;
-      player = foundPlayer;
-      break;
-    }
-  }
-
-  if (!targetLobby || !player) {
+  // Find which lobby the player is in using helper function
+  const result = findLobbyBySocketId(socketId);
+  
+  if (!result) {
     return { success: false, error: "Player not found in any lobby" };
   }
+
+  const { lobby: targetLobby, player } = result;
 
   // Update player state
   Object.assign(player, updates);
@@ -262,17 +329,13 @@ export function setGamePhase(
 }
 
 export function getPlayerLobby(socketId: string): Lobby | undefined {
-  for (const lobby of Array.from(lobbies.values())) {
-    if (lobby.players.some((p: Player) => p.id === socketId)) {
-      return lobby;
-    }
-  }
-  return undefined;
+  const result = findLobbyBySocketId(socketId);
+  return result?.lobby;
 }
 
 export function isPlayerInLobby(socketId: string, lobbyId: string): boolean {
   const lobby = lobbies.get(lobbyId);
-  return lobby ? lobby.players.some((p: Player) => p.id === socketId) : false;
+  return lobby ? findPlayerBySocketId(lobby, socketId) !== undefined : false;
 }
 
 export function canStartRace(lobbyId: string): { canStart: boolean; reason?: string } {

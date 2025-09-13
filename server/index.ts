@@ -4,6 +4,10 @@ import { setupVite, serveStatic, log } from "./vite";
 import { setupSocketIO, getSocketIOStats } from "./realtime";
 
 const app = express();
+
+// Trust proxy configuration for accurate IP detection (important for rate limiting)
+app.set('trust proxy', 1);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 

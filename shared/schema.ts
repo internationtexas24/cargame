@@ -18,7 +18,8 @@ export type User = typeof users.$inferSelect;
 
 // Multiplayer Racing Types
 export const playerSchema = z.object({
-  id: z.string(), // socket id
+  id: z.string(), // stable player id (may be generated or socket id)
+  socketId: z.string().optional(), // current socket id (set when claimed/connected)
   userId: z.number().optional(), // database user id if logged in
   name: z.string(),
   carType: z.string(),
@@ -82,6 +83,9 @@ export const clientEventsSchema = z.object({
     bestLapTime: z.number(),
   }),
   getLobbyList: z.object({}),
+  claimPlayer: z.object({
+    playerId: z.string(),
+  }),
 });
 
 // Server to Client Events  
@@ -153,6 +157,10 @@ export const serverEventsSchema = z.object({
   error: z.object({
     message: z.string(),
     code: z.string().optional(),
+  }),
+  playerClaimed: z.object({
+    playerId: z.string(),
+    lobby: lobbySchema,
   }),
 });
 

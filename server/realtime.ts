@@ -205,7 +205,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
         });
 
         // Notify other players in the lobby
-        const newPlayer = result.lobby.players.find(p => p.id === socket.id);
+        const newPlayer = result.lobby.players.find(p => p.id === result.playerId);
         if (newPlayer) {
           emitToLobby(validatedData.lobbyId, "playerJoined", {
             player: newPlayer,
@@ -217,8 +217,46 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
       });
     });
 
+    // Claim player (for REST-created players)
+    socket.on("claimPlayer", (data) => {
+      if (!checkRateLimit(socket.id, 'lobbyAction')) {
+        emitToSocket("error", { message: "Rate limit exceeded", code: "RATE_LIMIT" });
+        return;
+      }
+
+      handleEvent("claimPlayer", data, (validatedData) => {
+        const result = lobbyManager.claimPlayer(validatedData.playerId, socket.id);
+
+        if (!result.success) {
+          emitToSocket("error", { message: result.error, code: "CLAIM_FAILED" });
+          return;
+        }
+
+        // Join the socket to the lobby room
+        socket.join(result.lobby.id);
+
+        // Notify the claiming player
+        emitToSocket("playerClaimed", {
+          playerId: result.player.id,
+          lobby: result.lobby
+        });
+
+        // Notify other players in the lobby that the player is now active
+        emitToLobby(result.lobby.id, "playerJoined", {
+          player: result.player,
+          lobby: result.lobby
+        });
+
+        console.log(`Player ${result.player.name} (${validatedData.playerId}) claimed by socket ${socket.id}`);
+      });
+    });
+
     // Leave lobby
     socket.on("leaveLobby", () => {
+      // Get player info BEFORE removing from lobby
+      const playerLobby = lobbyManager.getPlayerLobby(socket.id);
+      const leavingPlayer = playerLobby?.players.find(p => p.socketId === socket.id);
+      
       const result = lobbyManager.leaveLobby(socket.id);
 
       if (!result.success) {
@@ -226,13 +264,13 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
         return;
       }
 
-      if (result.lobby) {
+      if (result.lobby && leavingPlayer) {
         // Leave the socket room
         socket.leave(result.lobby.id);
 
-        // Notify remaining players
+        // Notify remaining players - always use stable player ID
         emitToLobby(result.lobby.id, "playerLeft", {
-          playerId: socket.id,
+          playerId: leavingPlayer.id, // Always use stable player ID
           lobby: result.lobby
         });
 
@@ -245,7 +283,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
           });
         }
 
-        console.log(`Player ${socket.id} left lobby ${result.lobby.id}`);
+        console.log(`Player ${leavingPlayer.name} (${leavingPlayer.id}) left lobby ${result.lobby.id}`);
       }
     });
 
@@ -261,16 +299,16 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
           return;
         }
 
-        // Notify all players in the lobby
+        // Notify all players in the lobby - always use stable player ID
         emitToLobbyIncludingSelf(result.lobby.id, "playerReady", {
-          playerId: socket.id,
+          playerId: result.player.id, // Always use stable player ID from result
           ready: validatedData.ready,
           lobby: result.lobby
         });
 
         // Check if we can start the race
         if (validatedData.ready) {
-          const player = result.lobby.players.find(p => p.id === socket.id);
+          const player = result.lobby.players.find(p => p.socketId === socket.id);
           if (player?.isHost) {
             const canStart = lobbyManager.canStartRace(result.lobby.id);
             if (canStart.canStart) {
@@ -357,7 +395,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
 
         // Broadcast validated data to other players in the lobby
         emitToLobby(result.lobby.id, "carStateUpdate", {
-          playerId: socket.id,
+          playerId: result.player.id, // Use stable player ID, not socket ID
           position: validatedPosition,
           rotation: validatedRotation,
           velocity: validatedVelocity,
@@ -382,8 +420,9 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
         }
 
         // Notify all players in the lobby
+        const player = result.lobby.players.find(p => p.socketId === socket.id);
         emitToLobbyIncludingSelf(result.lobby.id, "lapCompleted", {
-          playerId: socket.id,
+          playerId: player?.id || socket.id, // Use stable player ID
           lapTime: validatedData.lapTime,
           currentLap: validatedData.currentLap,
           totalTime: validatedData.totalTime
@@ -403,8 +442,9 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
         }
 
         // Notify all players in the lobby
+        const player = lobby.players.find(p => p.socketId === socket.id);
         emitToLobbyIncludingSelf(lobby.id, "raceFinished", {
-          playerId: socket.id,
+          playerId: player?.id || socket.id, // Use stable player ID
           finalTime: validatedData.finalTime,
           bestLapTime: validatedData.bestLapTime,
           lobby: lobby
@@ -426,24 +466,17 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
     socket.on("disconnect", () => {
       console.log(`Socket disconnected: ${socket.id}`);
       
-      // Remove player from any lobby they're in
-      const result = lobbyManager.leaveLobby(socket.id);
+      // Disconnect socket but keep player in lobby for potential reconnection
+      const result = lobbyManager.disconnectSocket(socket.id);
       
-      if (result.success && result.lobby) {
-        // Notify remaining players
+      if (result.success && result.lobby && result.player) {
+        // Notify remaining players that this player disconnected
         emitToLobby(result.lobby.id, "playerLeft", {
-          playerId: socket.id,
+          playerId: result.player.id, // Use stable player ID
           lobby: result.lobby
         });
 
-        // If there's a new host, notify everyone
-        if (result.newHost) {
-          emitToLobbyIncludingSelf(result.lobby.id, "hostChanged", {
-            newHostId: result.newHost.id,
-            newHostName: result.newHost.name,
-            lobby: result.lobby
-          });
-        }
+        console.log(`Player ${result.player.name} (${result.player.id}) disconnected but remains in lobby for reconnection`);
       }
 
       // Clean up rate limiting for this socket
