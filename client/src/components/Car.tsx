@@ -97,7 +97,7 @@ export default function Car({ carType }: CarProps) {
 
   // Reset car position
   useEffect(() => {
-    if (reset && gamePhase === 'racing') {
+    if (reset && (gamePhase === 'racing' || gamePhase === 'menu')) {
       api.position.set(0, 1, -18);
       api.velocity.set(0, 0, 0);
       api.angularVelocity.set(0, 0, 0);
@@ -108,7 +108,8 @@ export default function Car({ carType }: CarProps) {
 
   // Car physics and movement
   useFrame((state, delta) => {
-    if (gamePhase !== 'racing') return;
+    // Allow movement in racing phase or menu phase (for testing)
+    if (gamePhase !== 'racing' && gamePhase !== 'menu') return;
 
     const [vx, vy, vz] = velocity.current;
     const speed = Math.sqrt(vx * vx + vz * vz);
