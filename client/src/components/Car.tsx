@@ -23,14 +23,16 @@ export default function Car({ carType }: CarProps) {
   } = useRacing();
   const { playHit, isMuted } = useAudio();
 
-  // Car physics body
+  // Car physics body with better stability
   const [ref, api] = useBox(() => ({
-    mass: 1, // Fixed mass for consistent physics
-    position: [0, 1, -18],
+    mass: 2,
+    position: [0, 0.5, -18],
     args: [2, 1, 4],
-    material: { friction: 0.3, restitution: 0.4 },
-    linearDamping: 0.1,
-    angularDamping: 0.2
+    material: { friction: 0.7, restitution: 0.1 },
+    linearDamping: 0.4,
+    angularDamping: 0.6,
+    fixedRotation: false,
+    allowSleep: false
   }));
 
   // Car state
@@ -98,7 +100,7 @@ export default function Car({ carType }: CarProps) {
   // Reset car position
   useEffect(() => {
     if (reset && (gamePhase === 'racing' || gamePhase === 'menu')) {
-      api.position.set(0, 1, -18);
+      api.position.set(0, 0.5, -18);
       api.velocity.set(0, 0, 0);
       api.angularVelocity.set(0, 0, 0);
       resetPosition();
@@ -114,23 +116,27 @@ export default function Car({ carType }: CarProps) {
     const [vx, vy, vz] = velocity.current;
     const speed = Math.sqrt(vx * vx + vz * vz);
 
-    // Engine force - simplified and stronger
+    // Engine force - stable and controlled
+    const engineForce = 15;
+    const steeringForce = 8;
+    
     if (forward) {
-      console.log("Moving forward, applying force. Current velocity:", velocity.current, "Position:", position.current);
-      api.applyImpulse([0, 0, -10 * delta], [0, 0, 0]); // Double the force
+      console.log("Moving forward");
+      api.applyLocalImpulse([0, 0, -engineForce * delta], [0, 0, -2]);
     } else if (backward) {
-      console.log("Moving backward, applying force. Current velocity:", velocity.current, "Position:", position.current);
-      api.applyImpulse([0, 0, 6 * delta], [0, 0, 0]); // Double the force
+      console.log("Moving backward");
+      api.applyLocalImpulse([0, 0, engineForce * 0.7 * delta], [0, 0, -2]);
     }
 
-    // Steering - only when moving
-    if (speed > 0.1) {
+    // Steering - responsive to speed
+    if (speed > 0.5) {
+      const steeringStrength = Math.min(speed * 2, 10);
       if (left) {
         console.log("Steering left");
-        api.applyTorque([0, 2 * delta, 0]);
+        api.applyTorque([0, steeringStrength * delta, 0]);
       } else if (right) {
         console.log("Steering right");
-        api.applyTorque([0, -2 * delta, 0]);
+        api.applyTorque([0, -steeringStrength * delta, 0]);
       }
     }
 

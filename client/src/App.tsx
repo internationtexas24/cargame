@@ -46,21 +46,34 @@ function App() {
           {(gamePhase === 'racing' || gamePhase === 'paused' || gamePhase === 'finished' || gamePhase === 'menu') && (
             <>
               <Canvas
+                shadows
                 camera={{
-                  position: [0, 5, 10],
+                  position: [0, 8, 15],
                   fov: 75,
                   near: 0.1,
                   far: 1000
                 }}
-                onCreated={({ gl, size, camera, scene }) => {
+                gl={{
+                  antialias: true,
+                  alpha: false,
+                  powerPreference: "default"
+                }}
+                onCreated={({ gl }) => {
                   console.log('WebGL context created successfully');
-                  console.log('Canvas size:', size);
-                  console.log('Camera position:', camera.position);
-                  console.log('Scene children count:', scene.children.length);
+                  gl.shadowMap.enabled = true;
+                  gl.shadowMap.type = (gl as any).PCFSoftShadowMap;
                 }}
-                onError={(error) => {
-                  console.error('Canvas creation error:', error);
-                }}
+                fallback={<div style={{ 
+                  position: 'fixed', 
+                  top: '50%', 
+                  left: '50%', 
+                  transform: 'translate(-50%, -50%)',
+                  color: 'white', 
+                  fontSize: '18px',
+                  textAlign: 'center'
+                }}>
+                  Loading Racing Simulator...
+                </div>}
               >
                 <color attach="background" args={["#87CEEB"]} />
                 

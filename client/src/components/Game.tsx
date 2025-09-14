@@ -89,9 +89,12 @@ export default function Game() {
         gravity={[0, -9.81, 0]}
         defaultContactMaterial={{
           friction: 0.4,
-          restitution: 0.3
+          restitution: 0.1
         }}
-        broadphase="Naive"
+        allowSleep={false}
+        iterations={5}
+        tolerance={0.01}
+        broadphase="SAP"
       >
         <RaceTrack />
         {selectedCar && <Car carType={selectedCar} />}
