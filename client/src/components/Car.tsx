@@ -116,11 +116,11 @@ export default function Car({ carType }: CarProps) {
 
     // Engine force - simplified and stronger
     if (forward) {
-      console.log("Moving forward, applying force");
-      api.applyImpulse([0, 0, -5 * delta], [0, 0, 0]);
+      console.log("Moving forward, applying force. Current velocity:", velocity.current, "Position:", position.current);
+      api.applyImpulse([0, 0, -10 * delta], [0, 0, 0]); // Double the force
     } else if (backward) {
-      console.log("Moving backward, applying force");
-      api.applyImpulse([0, 0, 3 * delta], [0, 0, 0]);
+      console.log("Moving backward, applying force. Current velocity:", velocity.current, "Position:", position.current);
+      api.applyImpulse([0, 0, 6 * delta], [0, 0, 0]); // Double the force
     }
 
     // Steering - only when moving

@@ -46,31 +46,21 @@ function App() {
           {(gamePhase === 'racing' || gamePhase === 'paused' || gamePhase === 'finished' || gamePhase === 'menu') && (
             <>
               <Canvas
-                shadows={false}
                 camera={{
                   position: [0, 5, 10],
                   fov: 75,
                   near: 0.1,
                   far: 1000
                 }}
-                gl={{
-                  antialias: false,
-                  alpha: false,
-                  powerPreference: "default",
-                  failIfMajorPerformanceCaveat: false,
-                  preserveDrawingBuffer: false,
-                  stencil: false,
-                  depth: true,
-                  premultipliedAlpha: false
-                }}
-                onCreated={({ gl, size }) => {
+                onCreated={({ gl, size, camera, scene }) => {
                   console.log('WebGL context created successfully');
                   console.log('Canvas size:', size);
+                  console.log('Camera position:', camera.position);
+                  console.log('Scene children count:', scene.children.length);
                 }}
                 onError={(error) => {
                   console.error('Canvas creation error:', error);
                 }}
-                fallback={<div style={{ color: 'white', padding: '20px', textAlign: 'center' }}>Loading 3D Scene...</div>}
               >
                 <color attach="background" args={["#87CEEB"]} />
                 
