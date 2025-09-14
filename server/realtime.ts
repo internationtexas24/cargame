@@ -306,22 +306,26 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
           lobby: result.lobby
         });
 
-        // Check if we can start the race
+        // Check if we can start the race whenever any player becomes ready
         if (validatedData.ready) {
           const player = result.lobby.players.find(p => p.socketId === socket.id);
           console.log(`Player ${player?.name} (host: ${player?.isHost}) set ready. Checking race start conditions...`);
-          if (player?.isHost) {
-            const canStart = lobbyManager.canStartRace(result.lobby.id);
-            console.log(`Can start race: ${canStart.canStart}, reason: ${canStart.reason || 'none'}`);
-            if (canStart.canStart) {
-              console.log(`Starting race countdown for lobby ${result.lobby.id}`);
-              // Start countdown
+          
+          // Always check race start conditions when any player becomes ready
+          const canStart = lobbyManager.canStartRace(result.lobby.id);
+          console.log(`Can start race: ${canStart.canStart}, reason: ${canStart.reason || 'none'}`);
+          
+          if (canStart.canStart) {
+            // Find the host to start the countdown
+            const host = result.lobby.players.find(p => p.isHost);
+            if (host) {
+              console.log(`All players ready! Starting race countdown for lobby ${result.lobby.id}`);
               startRaceCountdown(result.lobby.id);
             } else {
-              console.log(`Race start blocked: ${canStart.reason}`);
+              console.log(`No host found in lobby ${result.lobby.id}`);
             }
           } else {
-            console.log(`Player is not host, cannot start race`);
+            console.log(`Race start blocked: ${canStart.reason}`);
           }
         }
       });
