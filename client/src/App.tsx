@@ -43,10 +43,10 @@ function App() {
         <KeyboardControls map={controls}>
           {gamePhase === 'menu' && <LobbyMenu />}
 
-          {(gamePhase === 'racing' || gamePhase === 'paused' || gamePhase === 'finished') && (
+          {(gamePhase === 'racing' || gamePhase === 'paused' || gamePhase === 'finished' || gamePhase === 'menu') && (
             <>
               <Canvas
-                shadows
+                shadows={false}
                 camera={{
                   position: [0, 5, 10],
                   fov: 75,
@@ -54,9 +54,23 @@ function App() {
                   far: 1000
                 }}
                 gl={{
-                  antialias: true,
-                  powerPreference: "high-performance"
+                  antialias: false,
+                  alpha: false,
+                  powerPreference: "default",
+                  failIfMajorPerformanceCaveat: false,
+                  preserveDrawingBuffer: false,
+                  stencil: false,
+                  depth: true,
+                  premultipliedAlpha: false
                 }}
+                onCreated={({ gl, size }) => {
+                  console.log('WebGL context created successfully');
+                  console.log('Canvas size:', size);
+                }}
+                onError={(error) => {
+                  console.error('Canvas creation error:', error);
+                }}
+                fallback={<div style={{ color: 'white', padding: '20px', textAlign: 'center' }}>Loading 3D Scene...</div>}
               >
                 <color attach="background" args={["#87CEEB"]} />
                 

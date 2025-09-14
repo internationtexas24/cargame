@@ -9,8 +9,18 @@ import { useAudio } from "../lib/stores/useAudio";
 import { useMultiplayer } from "../lib/stores/useMultiplayer";
 
 export default function Game() {
-  const { selectedCar, resetCarPosition, gamePhase } = useRacing();
+  const { selectedCar, resetCarPosition, gamePhase, selectCar } = useRacing();
   const { backgroundMusic, isMuted } = useAudio();
+  
+  // console.log("Game rendering - selectedCar:", selectedCar, "gamePhase:", gamePhase);
+  
+  // Auto-select a car for testing purposes when in menu phase
+  useEffect(() => {
+    if (gamePhase === 'menu' && !selectedCar) {
+      console.log("Auto-selecting sportsCar for testing");
+      selectCar('sportsCar');
+    }
+  }, [gamePhase, selectedCar, selectCar]);
   
   // Multiplayer state for remote cars using primitive selectors to avoid re-renders
   const remoteCarStates = useMultiplayer((state) => state.remoteCarStates);
@@ -88,7 +98,7 @@ export default function Game() {
       {/* Remote cars (outside physics for kinematic movement) */}
       {isConnected && remoteCarStates && Object.entries(remoteCarStates).map(([playerId, carState]) => {
         // Get player data for this remote car
-        const player = players[playerId];
+        const player = (players as Record<string, any>)[playerId];
         if (!player || playerId === localPlayerId) {
           return null; // Skip if no player data or if it's our own car
         }
