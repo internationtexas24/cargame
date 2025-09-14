@@ -309,12 +309,19 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
         // Check if we can start the race
         if (validatedData.ready) {
           const player = result.lobby.players.find(p => p.socketId === socket.id);
+          console.log(`Player ${player?.name} (host: ${player?.isHost}) set ready. Checking race start conditions...`);
           if (player?.isHost) {
             const canStart = lobbyManager.canStartRace(result.lobby.id);
+            console.log(`Can start race: ${canStart.canStart}, reason: ${canStart.reason || 'none'}`);
             if (canStart.canStart) {
+              console.log(`Starting race countdown for lobby ${result.lobby.id}`);
               // Start countdown
               startRaceCountdown(result.lobby.id);
+            } else {
+              console.log(`Race start blocked: ${canStart.reason}`);
             }
+          } else {
+            console.log(`Player is not host, cannot start race`);
           }
         }
       });

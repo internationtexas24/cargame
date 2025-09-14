@@ -349,8 +349,8 @@ export function canStartRace(lobbyId: string): { canStart: boolean; reason?: str
     return { canStart: false, reason: "Game is not in waiting phase" };
   }
 
-  if (lobby.players.length < 2) {
-    return { canStart: false, reason: "Need at least 2 players to start" };
+  if (lobby.players.length < 1) {
+    return { canStart: false, reason: "Need at least 1 player to start" };
   }
 
   const allReady = lobby.players.every((p: Player) => p.isReady);

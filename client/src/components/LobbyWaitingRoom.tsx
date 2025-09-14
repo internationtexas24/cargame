@@ -20,7 +20,7 @@ export default function LobbyWaitingRoom() {
     setMultiplayerMode
   } = useMultiplayer();
 
-  const { setMultiplayerMode: setRacingMultiplayerMode } = useRacing();
+  const { setMultiplayerMode: setRacingMultiplayerMode, selectCar, startRace } = useRacing();
 
   const [isLeaving, setIsLeaving] = useState(false);
   const [isTogglingReady, setIsTogglingReady] = useState(false);
@@ -38,10 +38,19 @@ export default function LobbyWaitingRoom() {
   // Handle race countdown
   useEffect(() => {
     if (raceCountdown !== null && raceCountdown <= 0) {
-      // Race is starting, enable racing multiplayer mode
+      // Race is starting, transition to racing mode properly
       setRacingMultiplayerMode(true);
+      
+      // Select the player's car if they have one
+      if (currentPlayer?.carType) {
+        selectCar(currentPlayer.carType);
+      }
+      
+      // Start the race
+      startRace();
+      console.log("Race started - transitioning to game");
     }
-  }, [raceCountdown, setRacingMultiplayerMode]);
+  }, [raceCountdown, setRacingMultiplayerMode, currentPlayer?.carType, selectCar, startRace]);
 
   const handleToggleReady = async () => {
     if (!currentPlayer || isTogglingReady) return;
