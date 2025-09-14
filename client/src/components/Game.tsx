@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Physics } from "@react-three/cannon";
 import RaceTrack from "./RaceTrack";
 import Car from "./Car";
@@ -6,31 +6,57 @@ import RemoteCar from "./RemoteCar";
 import CameraController from "./CameraController";
 import { useRacing } from "../lib/stores/useRacing";
 import { useAudio } from "../lib/stores/useAudio";
-import { useRemoteCarStates, useCurrentLobby, useMultiplayerConnection } from "../lib/stores/useMultiplayer";
+import { useMultiplayer } from "../lib/stores/useMultiplayer";
 
 export default function Game() {
   const { selectedCar, resetCarPosition, gamePhase } = useRacing();
   const { backgroundMusic, isMuted } = useAudio();
   
-  // Multiplayer state for remote cars
-  const remoteCarStates = useRemoteCarStates();
-  const { lobby, players, localPlayerId } = useCurrentLobby();
-  const { isConnected } = useMultiplayerConnection();
-
-  // Start background music when game starts
+  // Multiplayer state for remote cars using primitive selectors to avoid re-renders
+  const remoteCarStates = useMultiplayer((state) => state.remoteCarStates);
+  const currentLobby = useMultiplayer((state) => state.currentLobby);
+  const localPlayerId = useMultiplayer((state) => state.localPlayerId);
+  const isConnected = useMultiplayer((state) => state.connectionStatus === 'connected');
+  
+  const players = currentLobby?.players || {} as Record<string, any>;
+  
+  // Create stable reference to background music
+  const bgmRef = useRef<HTMLAudioElement | null>(null);
+  const isPlayingRef = useRef(false);
+  
+  // Update bgm ref when backgroundMusic becomes available
   useEffect(() => {
-    if (gamePhase === 'racing' && backgroundMusic && !isMuted) {
-      backgroundMusic.loop = true;
-      backgroundMusic.volume = 0.3;
-      backgroundMusic.play().catch(console.log);
+    if (backgroundMusic && !bgmRef.current) {
+      bgmRef.current = backgroundMusic;
+      bgmRef.current.loop = true;
+      bgmRef.current.volume = 0.3;
     }
+  }, [backgroundMusic]);
 
+  // Handle background music playing state based on game phase and mute status
+  useEffect(() => {
+    const shouldPlay = gamePhase === 'racing' && !isMuted;
+    
+    if (bgmRef.current) {
+      if (shouldPlay && !isPlayingRef.current) {
+        bgmRef.current.play().catch(console.log);
+        isPlayingRef.current = true;
+      } else if (!shouldPlay && isPlayingRef.current) {
+        bgmRef.current.pause();
+        isPlayingRef.current = false;
+      }
+    }
+  }, [gamePhase, isMuted]);
+  
+  // Cleanup on unmount
+  useEffect(() => {
     return () => {
-      if (backgroundMusic) {
-        backgroundMusic.pause();
+      if (bgmRef.current && isPlayingRef.current) {
+        bgmRef.current.pause();
+        isPlayingRef.current = false;
       }
     };
-  }, [gamePhase, backgroundMusic, isMuted]);
+  }, []);
 
   return (
     <>
