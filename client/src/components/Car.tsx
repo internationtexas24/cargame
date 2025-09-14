@@ -28,7 +28,9 @@ export default function Car({ carType }: CarProps) {
     mass: car.weight / 100,
     position: [0, 1, -18],
     args: [2, 1, 4],
-    material: { friction: 0.3, restitution: 0.4 }
+    material: { friction: 0.3, restitution: 0.4 },
+    linearDamping: 0.25,
+    angularDamping: 0.4
   }));
 
   // Car state
@@ -157,20 +159,29 @@ export default function Car({ carType }: CarProps) {
       api.applyTorque([0, steeringForce * delta, 0]);
     }
 
-    // Apply drag/friction
-    const drag = 0.95;
-    api.velocity.set(vx * drag, vy, vz * drag);
-
-    // Apply braking
-    if (brake) {
-      api.velocity.set(vx * brakeForce, vy, vz * brakeForce);
+    // Apply braking as counter-impulse instead of velocity override
+    if (brake && speed > 0.5) {
+      const brakeStrength = 15;
+      const direction = new THREE.Vector3(vx, 0, vz).normalize();
+      api.applyImpulse([
+        -direction.x * brakeStrength * delta,
+        0,
+        -direction.z * brakeStrength * delta
+      ], [0, 0, 0]);
+      console.log("Braking applied with counter-impulse");
     }
 
-    // Limit maximum speed
+    // Apply speed limit as gentle counter-force instead of hard velocity override
     const maxSpeed = car.maxSpeed / 10;
     if (speed > maxSpeed) {
-      const factor = maxSpeed / speed;
-      api.velocity.set(vx * factor, vy, vz * factor);
+      const excessSpeed = speed - maxSpeed;
+      const direction = new THREE.Vector3(vx, 0, vz).normalize();
+      const limitForce = excessSpeed * 2; // Gentle speed limiting
+      api.applyImpulse([
+        -direction.x * limitForce * delta,
+        0,
+        -direction.z * limitForce * delta
+      ], [0, 0, 0]);
     }
   });
 
