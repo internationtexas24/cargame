@@ -6,7 +6,7 @@ import { useRacing } from "./lib/stores/useRacing";
 import { useMultiplayer } from "./lib/stores/useMultiplayer";
 import "@fontsource/inter";
 import Game from "./components/Game";
-import CarSelectionMenu from "./components/CarSelectionMenu";
+import LobbyMenu from "./components/LobbyMenu";
 import GameUI from "./components/GameUI";
 
 // Define control keys for racing
@@ -41,7 +41,7 @@ function App() {
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>
       {showCanvas && (
         <KeyboardControls map={controls}>
-          {gamePhase === 'menu' && <CarSelectionMenu />}
+          {gamePhase === 'menu' && <LobbyMenu />}
 
           {(gamePhase === 'racing' || gamePhase === 'paused' || gamePhase === 'finished') && (
             <>
