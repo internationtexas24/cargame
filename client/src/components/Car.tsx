@@ -25,12 +25,12 @@ export default function Car({ carType }: CarProps) {
 
   // Car physics body
   const [ref, api] = useBox(() => ({
-    mass: car.weight / 100,
+    mass: 1, // Fixed mass for consistent physics
     position: [0, 1, -18],
     args: [2, 1, 4],
     material: { friction: 0.3, restitution: 0.4 },
-    linearDamping: 0.25,
-    angularDamping: 0.4
+    linearDamping: 0.1,
+    angularDamping: 0.2
   }));
 
   // Car state
@@ -114,62 +114,36 @@ export default function Car({ carType }: CarProps) {
     const [vx, vy, vz] = velocity.current;
     const speed = Math.sqrt(vx * vx + vz * vz);
 
-    // Engine force
-    let engineForce = 0;
+    // Engine force - simplified and stronger
     if (forward) {
-      engineForce = car.acceleration * 50;
-      console.log("Moving forward, engine force:", engineForce);
+      console.log("Moving forward, applying force");
+      api.applyImpulse([0, 0, -5 * delta], [0, 0, 0]);
     } else if (backward) {
-      engineForce = -car.acceleration * 30;
-      console.log("Moving backward, engine force:", engineForce);
+      console.log("Moving backward, applying force");
+      api.applyImpulse([0, 0, 3 * delta], [0, 0, 0]);
     }
 
-    // Steering
-    let steeringForce = 0;
-    if (left && speed > 0.5) {
-      steeringForce = car.handling * 10;
-      console.log("Steering left");
-    } else if (right && speed > 0.5) {
-      steeringForce = -car.handling * 10;
-      console.log("Steering right");
+    // Steering - only when moving
+    if (speed > 0.1) {
+      if (left) {
+        console.log("Steering left");
+        api.applyTorque([0, 2 * delta, 0]);
+      } else if (right) {
+        console.log("Steering right");
+        api.applyTorque([0, -2 * delta, 0]);
+      }
     }
 
     // Braking
-    let brakeForce = 0;
-    if (brake) {
-      brakeForce = 0.9; // Friction coefficient for braking
-      console.log("Braking applied");
-    }
-
-    // Apply forces
-    if (engineForce !== 0) {
-      const direction = new THREE.Vector3(0, 0, -1);
-      // Get car's current rotation and apply it to the direction
-      if (ref.current) {
-        direction.applyQuaternion((ref.current as any).quaternion);
-      }
-      api.applyImpulse([
-        direction.x * engineForce * delta,
-        0,
-        direction.z * engineForce * delta
-      ], [0, 0, 0]);
-    }
-
-    // Apply steering torque
-    if (steeringForce !== 0) {
-      api.applyTorque([0, steeringForce * delta, 0]);
-    }
-
-    // Apply braking as counter-impulse instead of velocity override
-    if (brake && speed > 0.5) {
-      const brakeStrength = 15;
+    if (brake && speed > 0.1) {
+      const brakeStrength = 8;
       const direction = new THREE.Vector3(vx, 0, vz).normalize();
       api.applyImpulse([
         -direction.x * brakeStrength * delta,
         0,
         -direction.z * brakeStrength * delta
       ], [0, 0, 0]);
-      console.log("Braking applied with counter-impulse");
+      console.log("Braking applied");
     }
 
     // Apply speed limit as gentle counter-force instead of hard velocity override
